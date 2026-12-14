@@ -2,17 +2,18 @@
 
 A collection of HolyC and UnholyC++ code snippets for [UnholyOS](https://github.com/frankischilling/unholyos).
 
-This repository contains small programs, utilities, system customizations, and programming examples. Each snippet lives in its own directory with instructions for installing and using it.
+Each tool has its own folder with setup instructions and examples. The HolyC utilities run inside the guest. The paste helper runs on the Windows host.
 
 ## Snippets
 
 | Name | Language | Description |
 | --- | --- | --- |
 | [CdAlias](./CdAlias) | HolyC | Adds Unix-style `cd` commands to the terminal. |
+| [Paste into UnholyOS](./Paste) | PowerShell | Types Windows clipboard text into QEMU or VMware Workstation. |
 
 ## Getting started
 
-Download the source file for the snippet you want to use and copy it into your UnholyOS installation. Check the README in its directory for installation instructions and any dependencies.
+Copy HolyC files into your UnholyOS installation and follow the instructions in each folder. For clipboard pasting, run the PowerShell helper from Windows. The [paste guide](./Paste) covers both VM consoles.
 
 Some HolyC snippets may also work on TempleOS. Compatibility depends on which system functions the snippet uses.
 
