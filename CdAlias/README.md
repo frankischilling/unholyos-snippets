@@ -21,6 +21,7 @@ There is no need for parentheses, quotation marks, or a semicolon.
 | Command | Description |
 | --- | --- |
 | `cd` | Return to the home directory. |
+| `cd --help` or `cd ?` | Show usage and stay in the current directory. |
 | `cd ~` | Change to the home directory. |
 | `cd ..` | Move up one directory. |
 | `cd .` | Stay in the current directory. |

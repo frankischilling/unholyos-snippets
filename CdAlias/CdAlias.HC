@@ -56,12 +56,15 @@ U8 *CdAliasExpand(U8 *line)
     while (end>p && CdAliasSpace(end[-1]))
         end--;
 
+    len=end-p;
+    if ((len==1 && *p=='?') || (len==6 && !StrNCmp(p,"--help",6)))
+        return StrNew("\"Usage: cd [path]\\nWithout a path, cd returns to the home directory.\\n\";");
+
     // Only permit ordinary path characters.
     for (q=p;q<end;q++)
         if (!CdAliasPathChar(*q))
             return NULL;
 
-    len=end-p;
     path=MAlloc(len+1);
 
     MemCpy(path,p,len);
