@@ -10,6 +10,7 @@ Each tool has its own folder with setup instructions and examples. The HolyC uti
 | --- | --- | --- |
 | [CdAlias](./CdAlias) | HolyC | Adds Unix-style `cd` commands to the terminal. |
 | [DelAlias](./DelAlias) | HolyC | Adds a `del` command for files and folders. |
+| [EdAlias](./EdAlias) | HolyC | Opens the editor with `ed` or `Ed` and a path. |
 | [Paste into UnholyOS](./Paste) | PowerShell | Types Windows clipboard text into QEMU or VMware Workstation. |
 
 ## Getting started
