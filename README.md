@@ -10,15 +10,27 @@ Each tool has its own folder with setup instructions and examples. The HolyC uti
 | --- | --- | --- |
 | [Cal](./Cal) | HolyC | Prints monthly and yearly calendars at the prompt. |
 | [CdAlias](./CdAlias) | HolyC | Adds Unix-style `cd` commands to the terminal. |
+| [ClearAlias](./ClearAlias) | HolyC | Clears the terminal document with `clear`. |
+| [Compiler Examples](./CompilerExamples) | HolyC | Demonstrates default arguments, function pointers, and formatted output. |
 | [DelAlias](./DelAlias) | HolyC | Adds a `del` command for files and folders. |
+| [DeskLinks](./DeskLinks) | HolyC | Prints a launch page with clickable DolDoc links. |
 | [EdAlias](./EdAlias) | HolyC | Opens the editor with `ed` or `Ed` and a path. |
+| [FindSrc](./FindSrc) | HolyC | Searches source files and links to matching lines. |
+| [HexHead](./HexHead) | HolyC | Shows the first 64 bytes of a small file in hexadecimal. |
+| [LsAlias](./LsAlias) | HolyC | Adds `ls` and `ls -l` to the terminal. |
 | [Paste into UnholyOS](./Paste) | PowerShell | Types Windows clipboard text into QEMU or VMware Workstation. |
+| [PlotCSV](./PlotCSV) | HolyC | Draws a line chart from a one-column CSV file. |
+| [RecentNotes](./RecentNotes) | HolyC | Lists recently edited DolDoc files with clickable links. |
+| [ScratchForm](./ScratchForm) | HolyC | Takes a title, file path, and notes and prints a linked project entry. |
 
 ## Getting started
 
 Copy HolyC files into your UnholyOS installation and follow the instructions in each folder. For clipboard pasting, run the PowerShell helper from Windows. The [paste guide](./Paste) covers both VM consoles.
 
 Some HolyC snippets may also work on TempleOS. Compatibility depends on which system functions the snippet uses.
+
+[Implementation notes](./SnippetIdeas.md) describe the compiler and runtime
+interfaces behind the new snippets.
 
 ## Contributing
 
