@@ -27,6 +27,7 @@ $FG,5$HolyC utilities and examples$FG$
 
 $LK,"Compiler Examples",A="FI:CompilerExamples/README.DD"$ covers arguments, pointers, and printing.
 $LK,"DeskLinks",A="FI:DeskLinks/README.DD"$ prints a clickable launch page.
+$LK,"FileManager",A="FI:FileManager/README.DD"$ manages files and USB drives in two panes.
 $LK,"FindSrc",A="FI:FindSrc/README.DD"$ searches source code by language.
 $LK,"HexHead",A="FI:HexHead/README.DD"$ previews the start of a small file.
 $LK,"PlotCSV",A="FI:PlotCSV/README.DD"$ draws a chart from a single column.

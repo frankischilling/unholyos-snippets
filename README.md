@@ -15,6 +15,7 @@ Each tool has its own folder with setup instructions and examples. The HolyC uti
 | [DelAlias](./DelAlias) | HolyC | Adds a `del` command for files and folders. |
 | [DeskLinks](./DeskLinks) | HolyC | Prints a launch page with clickable DolDoc links. |
 | [EdAlias](./EdAlias) | HolyC | Opens the editor with `ed` or `Ed` and a path. |
+| [FileManager](./FileManager) | HolyC | Manages files in two DolDoc panes with USB drives, verified transfers and linked text search. |
 | [FindSrc](./FindSrc) | HolyC | Searches source files and links to matching lines. |
 | [HexHead](./HexHead) | HolyC | Shows the first 64 bytes of a small file in hexadecimal. |
 | [LsAlias](./LsAlias) | HolyC | Adds `ls` and `ls -l` to the terminal. |
