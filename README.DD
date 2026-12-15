@@ -1,0 +1,43 @@
+$WW,1$$FG,5$$TX+CX,"UnholyOS Snippets"$$FG$
+
+Copy this collection to ~/unholyos-snippets in your guest. Keep each
+guide in its original folder so the catalog and source links work.
+Open this catalog from the HolyC prompt with
+
+$FG,2$Ed("~/unholyos-snippets/README.DD");$FG$
+
+If you copy the collection to another directory, use that path when
+opening the catalog and in the load commands shown in each guide.
+
+$FG,5$Prompt aliases$FG$
+
+$LK,"Cal",A="FI:Cal/README.DD"$ prints calendars at the prompt.
+$LK,"CdAlias",A="FI:CdAlias/README.DD"$ changes the current directory.
+$LK,"ClearAlias",A="FI:ClearAlias/README.DD"$ clears the terminal.
+$LK,"DelAlias",A="FI:DelAlias/README.DD"$ removes files and folders.
+$LK,"EdAlias",A="FI:EdAlias/README.DD"$ opens the editor with ed or Ed.
+$LK,"LsAlias",A="FI:LsAlias/README.DD"$ lists files and directories.
+
+Load only the aliases you want with AdamFile(). To replace an alias that
+is already loaded, turn it off before loading the replacement. Turn
+stacked aliases off in reverse load order. To start an alias at boot,
+put its AdamFile() call in your personal Once.HC or Once.HC.Z.
+
+$FG,5$HolyC utilities and examples$FG$
+
+$LK,"Compiler Examples",A="FI:CompilerExamples/README.DD"$ covers arguments, pointers, and printing.
+$LK,"DeskLinks",A="FI:DeskLinks/README.DD"$ prints a clickable launch page.
+$LK,"FindSrc",A="FI:FindSrc/README.DD"$ searches source code by language.
+$LK,"HexHead",A="FI:HexHead/README.DD"$ previews the start of a small file.
+$LK,"PlotCSV",A="FI:PlotCSV/README.DD"$ draws a chart from a single column.
+$LK,"RecentNotes",A="FI:RecentNotes/README.DD"$ links to recently modified notes.
+$LK,"ScratchForm",A="FI:ScratchForm/README.DD"$ prepares a linked project entry.
+
+$FG,5$Windows clipboard$FG$
+
+$LK,"Paste into UnholyOS",A="FI:Paste/README.DD"$ sends host clipboard text to a guest.
+
+$FG,5$Guest help$FG$
+
+$LK,"HolyC prompt",A="FI:::/Doc/CmdLineOverview.DD"$
+$LK,"DolDoc reference",A="FI:::/Doc/DolDocOverview.DD"$
