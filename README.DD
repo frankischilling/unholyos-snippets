@@ -1,8 +1,9 @@
 $WW,1$$FG,5$$TX+CX,"UnholyOS Snippets"$$FG$
 
-Copy this collection to ~/unholyos-snippets in your guest. Keep each
-guide in its original folder so the catalog and source links work.
-Open this catalog from the HolyC prompt with
+Copy this collection as files to ~/unholyos-snippets in your guest.
+Keep the folder structure so links resolve. If you pasted a guide
+into the editor and see its markup on screen, replace that copy with
+the original .DD file. Open the catalog from the HolyC prompt with
 
 $FG,2$Ed("~/unholyos-snippets/README.DD");$FG$
 

@@ -28,10 +28,11 @@ Each tool has its own folder with setup instructions and examples. The HolyC uti
 
 Copy HolyC files into your UnholyOS installation and follow the instructions in each folder. For clipboard pasting, run the PowerShell helper from Windows. The [paste guide](./Paste) covers both VM consoles.
 
-To use the [native DolDoc catalog](./README.DD), copy the collection into
-`~/unholyos-snippets` on your guest, keeping the folder structure. Open it
-with `Ed("~/unholyos-snippets/README.DD");`. Each snippet has its own
-`README.DD` in the same folder as its source.
+Copy the collection as files into `~/unholyos-snippets` in your guest,
+keeping the folder structure. Open the native catalog with
+`Ed("~/unholyos-snippets/README.DD");`. Each snippet has a `README.DD`
+next to its source. If a guide shows raw dollar commands after a clipboard
+paste, replace it with the original file and reopen it with `Ed()`.
 
 Some HolyC snippets may also work on TempleOS. Compatibility depends on which system functions the snippet uses.
 
