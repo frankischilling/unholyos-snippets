@@ -1,3 +1,6 @@
+// LsAlias.HC
+// Adds ls and ls -l to the UnholyOS prompt.
+
 U8 *(*ls_alias_previous)(I64 flags);
 Bool ls_alias_active=FALSE;
 

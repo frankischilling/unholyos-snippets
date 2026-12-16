@@ -1,3 +1,6 @@
+# Paste into UnholyOS.ps1
+# Types Windows clipboard text into QEMU or VMware Workstation.
+
 param(
   [switch]$Check,
   [int]$QemuPid = 0,

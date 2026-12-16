@@ -1,3 +1,6 @@
+// HexHead.HC
+// Prints the first 64 bytes of a file in hexadecimal.
+
 U0 HexHead(U8 *path)
 {
   I64 size,i,limit;

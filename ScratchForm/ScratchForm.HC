@@ -1,3 +1,6 @@
+// ScratchForm.HC
+// Collects a title, path, and notes and prints a linked DolDoc entry.
+
 class SnippetProjectFields
 {
   U8 title[48] format "$$DA-P,A=\"Title:%s\"$$\n";

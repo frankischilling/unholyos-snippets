@@ -1,4 +1,6 @@
-// FileManager.HC  -  two independent DolDoc directory views
+// FileManager.HC
+// Manages files in two DolDoc directory panes.
+
 #define UFM_ROWS 13
 #define UFM_USB_PORT 0xFFFFFFFE
 #define UFM_COPY 1

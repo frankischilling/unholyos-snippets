@@ -1,3 +1,6 @@
+// FindSrc.HC
+// Searches source files by language and links to matching lines.
+
 I64 FindSrc(U8 *needle,U8 *folder=".",U8 *language="all",
             Bool whole_label=FALSE,Bool case_sensitive=FALSE,
             Bool recursive=TRUE)

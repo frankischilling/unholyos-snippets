@@ -1,3 +1,6 @@
+// RecentNotes.HC
+// Lists recently modified DolDoc files with clickable links.
+
 Bool RecentNotesBefore(CDirEntry *a,CDirEntry *b)
 {
   if (a->datetime!=b->datetime)
