@@ -49,4 +49,9 @@ from the formatted editor escapes the dollar signs, so the commands
 appear as text when reopened. Replace such a copy with the original
 file from the collection and reopen it with Ed().
 
+If clipboard paste is your only option, start with a new .DD file.
+Open it from the prompt with Plain("NewGuide.DD");, paste the raw
+file contents, and press Esc to save. Then open it with
+Ed("NewGuide.DD"); to see the formatting.
+
 $LK,"Snippet catalog",A="FI:../README.DD"$
