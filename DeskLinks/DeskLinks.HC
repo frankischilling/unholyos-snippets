@@ -9,13 +9,14 @@ U0 DeskLink(U8 *label,U8 *path)
     "Unable to resolve link target\n";
     return;
   }
-  DocPrint(DocPut(),"$$LK,\"%$$Q\",A=\"FI:%$$Q\"$$\n",label,full_name);
+  // Use \d so a save in the DolDoc editor preserves the source.
+  DocPrint(DocPut(),"\dLK,\"%\dQ\",A=\"FI:%\dQ\"\d\n",label,full_name);
   Free(full_name);
 }
 
 U0 DeskLinks()
 {
-  DocPrint(DocPut(),"$$CYAN$$UnholyOS desk$$FG$$\n");
+  DocPrint(DocPut(),"\dCYAN\dUnholyOS desk\dFG\d\n");
   DeskLink("Boot guide","::/Doc/Boot.DD");
   DeskLink("Date and time demo","::/Demo/DateTime.HC");
   DeskLink("HolyC print demo","::/Demo/Print.HC");
