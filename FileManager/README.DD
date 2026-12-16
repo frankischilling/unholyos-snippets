@@ -65,3 +65,5 @@ choose Eject for a USB or image drive. Wait for the unmounted message
 before unplugging. Avoid disconnecting a device during a transfer.
 
 The optional $LK,"guest tests",A="FI:Tests.HC"$ use a new B:/UfmTest directory.
+
+$LK,"Snippet catalog",A="FI:../README.DD"$

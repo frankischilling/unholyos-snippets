@@ -39,4 +39,19 @@ Use -Text for a short string or increase -HoldMs and -GapMs if input
 is dropped. The helper accepts printable ASCII and newlines. Check the
 last line in the guest before saving a long paste.
 
+$FG,5$Copy DolDoc files$FG$
+
+Transfer .DD files as files, for example from a FAT32 volume in
+$LK,"File Manager",A="FI:../FileManager/README.DD"$.
+Ed() parses the saved file as DolDoc. Plain() shows its source.
+UnholyOS HostPaste inserts clipboard text literally. Saving that text
+from the formatted editor escapes the dollar signs, so the commands
+appear as text when reopened. Replace such a copy with the original
+file from the collection and reopen it with Ed().
+
+If clipboard paste is your only option, start with a new .DD file.
+Open it from the prompt with Plain("NewGuide.DD");, paste the raw
+file contents, and press Esc to save. Then open it with
+Ed("NewGuide.DD"); to see the formatting.
+
 $LK,"Snippet catalog",A="FI:../README.DD"$
