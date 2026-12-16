@@ -1,3 +1,6 @@
+// DeskLinks.HC
+// Prints a DolDoc launch page with clickable file links.
+
 U0 DeskLink(U8 *label,U8 *path)
 {
   U8 *full_name=FileNameAbs(path);

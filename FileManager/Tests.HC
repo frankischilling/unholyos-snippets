@@ -1,3 +1,6 @@
+// Tests.HC
+// Exercises FileManager operations in a scratch directory.
+
 // Run after loading FileManager.HC. Uses only a new B:/UfmTest folder.
 I64 UfmTestFailures;
 

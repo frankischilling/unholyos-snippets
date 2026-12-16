@@ -1,4 +1,6 @@
-// Add a lowercase clear command to the UnholyOS prompt.
+// ClearAlias.HC
+// Adds a lowercase clear command to the UnholyOS prompt.
+
 U8 *(*clear_alias_prev_getstr2)(I64 flags);
 Bool clear_alias_installed=FALSE;
 

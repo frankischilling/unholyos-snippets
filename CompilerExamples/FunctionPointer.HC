@@ -1,3 +1,6 @@
+// FunctionPointer.HC
+// Calls a HolyC function through a function pointer.
+
 I64 SnippetSquare(I64 n)
 {
   return n*n;

@@ -1,3 +1,6 @@
+// PlotCSV.HC
+// Draws a line chart from a single CSV column.
+
 Bool PlotCSVDigit(U8 ch)
 {
   return '0'<=ch && ch<='9';
