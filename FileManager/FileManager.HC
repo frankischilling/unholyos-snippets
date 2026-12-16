@@ -1,7 +1,6 @@
 // FileManager.HC
 // Manages files in two DolDoc directory panes.
 
-#define UFM_ROWS 13
 #define UFM_USB_PORT 0xFFFFFFFE
 #define UFM_COPY 1
 #define UFM_REMOVE 3
@@ -317,16 +316,20 @@ U0 UfmText(CDoc *d,U8 *s)
   DocPrint(d,"$$TX,\"%$$Q\"$$",s);
 }
 
-U8 *UfmClip(U8 *s,I64 width)
+U8 *UfmClip(U8 *s,I64 width,Bool keep_start=FALSE)
 {
   U8 *t;
-  I64 n=StrLen(s);
-  if (n>width)
-    return MStrPrint("...%s",s+n-width+3);
+  I64 n=StrLen(s),left=0;
+  if (width<=0) return StrNew("");
   t=MAlloc(width+1);
-  MemSet(t,' ',width);
-  MemCpy(t,s,n);
-  t[width]=0;
+  if (n<=width) StrCpy(t,s);
+  else if (width<=3) StrCpy(t,s+n-width);
+  else {
+    if (keep_start) left=(width-3)/2;
+    MemCpy(t,s,left);
+    StrCpy(t+left,"...");
+    StrCpy(t+left+3,s+n-width+left+3);
+  }
   return t;
 }
 
@@ -337,19 +340,77 @@ U0 UfmSize(U8 *text,I64 n)
   else StrPrint(text,"%6d G",n/1073741824);
 }
 
-// The frame and its hit rectangles are built together. All coordinates
-// are local to the maximized 78 by 57 character window.
+// Frame geometry and mouse targets share the same window-local pixels.
 class UfmDesk
 {
-  I64 hits[640],count,hot,drag,menu,choice,options,menu_x;
-  Bool dark;
+  I64 hits[2048],count,hot,drag,menu,choice,options,menu_x,first,visible;
+  I64 w,h,top,bottom,pane,rows,bar,restore_x,restore_y,restore_w,restore_h;
+  I64 list_y,footer;
+  Bool dark,single,tiny,details,compact;
   I64 paper,ink,edge,surface,muted;
 };
+
+U0 UfmLayout(UfmDesk *ui,I64 w,I64 h)
+{
+  if (ui->w!=w || ui->h!=h) {
+    ui->hot=ui->drag=ui->menu=0;
+    ui->w=w;
+    ui->h=h;
+  }
+  ui->tiny=w<160 || h<96;
+  ui->single=w<456;
+  ui->compact=ui->single || h<288;
+  ui->details=h>=360 && w>=240;
+  if (ui->compact) {
+    ui->pane=w;
+    if (!ui->single) ui->pane=w/2-1;
+    ui->top=20;
+    ui->list_y=40;
+    if (h>=200) ui->list_y+=16;
+    ui->bar=ui->bottom=h;
+    if (h>=144) ui->bar=ui->bottom=h-20;
+    if (h>=240) ui->bar=ui->bottom=h-38;
+    if (ui->details) ui->bottom-=41;
+    ui->footer=ui->bottom-18;
+  } else {
+    ui->pane=(w-18)/2;
+    ui->top=70;
+    if (w>=624) ui->top=87;
+    ui->bar=h-44;
+    ui->bottom=ui->bar-6;
+    if (ui->details) ui->bottom-=41;
+    ui->list_y=ui->top+46;
+    ui->footer=ui->bottom-23;
+  }
+  ui->rows=(ui->footer-ui->list_y)/16;
+  if (ui->rows<1) ui->rows=1;
+  if (ui->rows>88) ui->rows=88;
+}
+
+I64 UfmPanelX(UfmDesk *ui,I64 side)
+{
+  if (ui->compact) {
+    if (side && !ui->single) return ui->pane+2;
+    return 0;
+  }
+  if (side) return ui->pane+12;
+  return 6;
+}
+
+Bool UfmDrop(UfmDesk *ui,I64 x,I64 y)
+{
+  I64 target=UfmPanelX(ui,ui->drag<1100);
+  if (ui->single)
+    return y>=ui->top && y<ui->top+20 && x>=0 && x<ui->w &&
+      ((ui->drag<1100 && x>=ui->w/2) || (ui->drag>=1100 && x<ui->w/2));
+  return x>=target && x<target+ui->pane &&
+    y>=ui->top && y<ui->bottom;
+}
 
 U0 UfmHit(UfmDesk *ui,I64 id,I64 x,I64 y,I64 w,I64 h)
 {
   I64 n=ui->count*5;
-  if (n>=640) return;
+  if (n+5>2048) return;
   ui->hits[n]=id;
   ui->hits[n+1]=x;
   ui->hits[n+2]=y;
@@ -490,61 +551,104 @@ U0 UfmGlyph(CDC *dc,I64 x,I64 y,I64 id,I64 ink)
   }
 }
 
+U0 UfmCompactTop(CDC *dc,UfmDesk *ui)
+{
+  U8 *s="File\0Select\0View\0Drives\0Help\0";
+  I64 i,x=0,w,pad=8;
+  if (ui->w<240) s="File\0Mark\0View\0Disk\0?\0";
+  if (ui->w<176) pad=4;
+  if (ui->w>=320) pad=14;
+  UfmBox(dc,0,0,ui->w,20,BLACK);
+  for (i=70;i<=74;i++) {
+    w=StrLen(s)*8+pad;
+    if (ui->hot==i || ui->menu==i) UfmBox(dc,x,0,w,20,BLUE);
+    UfmLabel(dc,x+pad/2,6,s,WHITE);
+    UfmHit(ui,i,x,0,w,20);
+    if (ui->menu==i) ui->menu_x=x;
+    x+=w;
+    s+=StrLen(s)+1;
+  }
+  if (ui->w-x>=40 && (ui->w>=272 || ui->h<144)) {
+    UfmLabel(dc,ui->w-32,6,"Max",LTCYAN);
+    UfmHit(ui,39,ui->w-40,0,40,20);
+  }
+  if (ui->w-x>=96) {
+    if (ui->dark) UfmLabel(dc,ui->w-88,6,"Light",YELLOW);
+    else UfmLabel(dc,ui->w-84,6,"Dark",LTCYAN);
+    UfmHit(ui,35,ui->w-96,0,56,20);
+  }
+}
+
 U0 UfmTop(CDC *dc,UfmDesk *ui)
 {
   I64 i,x,w,usb=0,id,color;
   U8 *s="File\0Select\0View\0Drives\0Help\0",tag[24];
   U8 *tools="03Back\0" "02Up\0" "01Home\0" "15New\0" "16MkDir\0"
     "18Copy\0" "19Move\0" "17Rename\0" "20Delete\0" "22Find\0" "05Drives\0" "07Reload\0";
-  UfmBox(dc,0,0,624,36,BLACK);
-  UfmFolder(dc,9,6,2);
-  UfmLabel(dc,48,10,"FILES",WHITE);
-  UfmLabel(dc,48,20,"UOS",LTCYAN);
-  UfmBox(dc,100,8,1,20,DKGRAY);
-  x=109;
+  if (ui->compact) {
+    UfmCompactTop(dc,ui);
+    return;
+  }
+  UfmBox(dc,0,0,ui->w,36,BLACK);
+  x=4;
+  if (ui->w>=624) {
+    UfmFolder(dc,9,6,2);
+    UfmLabel(dc,48,10,"FILES",WHITE);
+    UfmLabel(dc,48,20,"UOS",LTCYAN);
+    UfmBox(dc,100,8,1,20,DKGRAY);
+    x=109;
+  }
   for (i=0;i<5;i++) {
     id=70+i;
     w=StrLen(s)*8+18;
     if (ui->hot==id || ui->menu==id) UfmBox(dc,x,6,w,24,BLUE);
-    UfmLabel(dc,x+9,14,s,WHITE);
+    UfmLabel(dc,x+w/2-StrLen(s)*4,14,s,WHITE);
     UfmHit(ui,id,x,2,w,32);
     if (ui->menu==id) ui->menu_x=x;
     s+=StrLen(s)+1;
     x+=w;
   }
-  for (i='A';i<='Z';i++) if (UfmUSB(i)) usb=i;
-  UfmGlyph(dc,421,10,6,WHITE);
-  if (usb) {
-    StrPrint(tag,"USB %c",usb);
-    UfmLabel(dc,445,14,tag,LTGREEN);
-    UfmHit(ui,40+usb-'A',414,2,80,32);
-  } else {
-    UfmLabel(dc,445,14,"Scan",LTGRAY);
-    UfmHit(ui,6,414,2,80,32);
+  x=ui->w-624;
+  if (ui->w>=504) {
+    for (i='A';i<='Z';i++) if (UfmUSB(i)) usb=i;
+    UfmGlyph(dc,x+421,10,6,WHITE);
+    if (usb) {
+      StrPrint(tag,"USB %c",usb);
+      UfmLabel(dc,x+445,14,tag,LTGREEN);
+      UfmHit(ui,40+usb-'A',x+414,2,80,32);
+    } else {
+      UfmLabel(dc,x+445,14,"Scan",LTGRAY);
+      UfmHit(ui,6,x+414,2,80,32);
+    }
   }
-  UfmEdge(dc,500,7,72,22,DKGRAY);
-  if (ui->dark) UfmLabel(dc,512,14,"Light",YELLOW);
-  else UfmLabel(dc,516,14,"Dark",LTCYAN);
-  UfmHit(ui,35,500,3,72,30);
-  UfmBox(dc,586,7,29,22,RED);
-  UfmLabel(dc,597,14,"X",WHITE);
-  UfmHit(ui,9,586,5,29,26);
-  UfmBox(dc,0,36,624,45,ui->paper);
-  UfmBox(dc,0,80,624,1,ui->edge);
+  if (ui->w>=416) {
+    UfmEdge(dc,x+500,7,72,22,DKGRAY);
+    if (ui->dark) UfmLabel(dc,x+512,14,"Light",YELLOW);
+    else UfmLabel(dc,x+516,14,"Dark",LTCYAN);
+    UfmHit(ui,35,x+500,3,72,30);
+  }
+  if (ui->w>=328) {
+    UfmBox(dc,x+586,7,29,22,RED);
+    UfmLabel(dc,x+597,14,"X",WHITE);
+    UfmHit(ui,9,x+586,5,29,26);
+  }
+  UfmBox(dc,0,36,ui->w,ui->top-42,ui->paper);
+  UfmBox(dc,0,ui->top-7,ui->w,1,ui->edge);
   for (i=0;i<12;i++) {
-    x=i*52;
+    x=i*ui->w/12;
+    w=(i+1)*ui->w/12-x;
     id=(tools[0]-'0')*10+tools[1]-'0';
     tools+=2;
     color=ui->ink;
     if (ui->hot==id) {
-      UfmBox(dc,x+1,37,50,42,LTCYAN);
+      UfmBox(dc,x+1,37,w-2,ui->top-45,LTCYAN);
       color=BLACK;
     }
-    if (i==3 || i==5 || i==9) UfmBox(dc,x,42,1,32,ui->edge);
-    UfmGlyph(dc,x+18,42,id,color);
+    if (i==3 || i==5 || i==9) UfmBox(dc,x,42,1,ui->top-55,ui->edge);
+    UfmGlyph(dc,x+w/2-8,42,id,color);
     if (id==20 && !ui->dark) color=RED;
-    UfmLabel(dc,x+26-StrLen(tools)*4,64,tools,color);
-    UfmHit(ui,id,x,36,52,44);
+    if (ui->top==87) UfmLabel(dc,x+w/2-StrLen(tools)*4,64,tools,color);
+    UfmHit(ui,id,x,36,w,ui->top-43);
     tools+=StrLen(tools)+1;
   }
 }
@@ -562,98 +666,193 @@ U0 UfmItemIcon(CDC *dc,CDirEntry *e,I64 x,I64 y)
   }
 }
 
+// Keep the destination visible even when only one list fits.
+U0 UfmTab(CDC *dc,UfmDesk *ui,UFilePane *p,I64 side,Bool active)
+{
+  I64 w=ui->w/2,x=side*w,color=DKGRAY,y=ui->top;
+  U8 *s;
+  if (active) color=BLUE;
+  else if (ui->hot==100+side || ui->drag) color=CYAN;
+  UfmBox(dc,x,y,w-1,20,color);
+  dc->color=YELLOW;
+  GrPrint(dc,x+5,y+6,"%c:",*p->path);
+  s=UfmClip(p->path+2,(w-28)/8);
+  UfmLabel(dc,x+24,y+6,s,WHITE);
+  Free(s);
+  UfmHit(ui,100+side,x,y,w,20);
+  if (active) UfmHit(ui,130+side,x,y,24,20);
+}
+
+U0 UfmCompactFooter(CDC *dc,UfmDesk *ui,UFilePane *p,I64 side,I64 first,I64 pages)
+{
+  I64 x=UfmPanelX(ui,side),w=ui->pane,b=ui->footer,page=0;
+  U8 buf[48],*s;
+  UfmBox(dc,x,b,w,18,ui->surface);
+  UfmLabel(dc,x+5,b+5,"Up",ui->ink);
+  UfmHit(ui,140+side,x,b,26,18);
+  if (p->marked) StrPrint(buf,"%d marked",p->marked);
+  else if (p->count==1) StrCpy(buf,"1 item");
+  else StrPrint(buf,"%d items",p->count);
+  if (w<208) {
+    if (p->marked) StrPrint(buf,"+%d",p->marked);
+    else StrPrint(buf,"%d",p->count);
+  }
+  s=UfmClip(buf,(w-128)/8);
+  UfmLabel(dc,x+30,b+5,s,ui->ink);
+  Free(s);
+  if (w>=240) {
+    if (StrCmp(p->mask,"*") || p->deep) {
+      s=UfmClip(p->mask,(w-216)/8);
+      UfmLabel(dc,x+118,b+5,s,ui->ink);
+      UfmHit(ui,180+side,x+116,b,w-212,18);
+      Free(s);
+    } else if (!DrvIsWritable(*p->path,FALSE))
+      UfmLabel(dc,x+118,b+5,"R/O",ui->ink);
+  }
+  if (pages) page=first/ui->rows+1;
+  StrPrint(buf,"%d/%d",page,pages);
+  if (StrLen(buf)>7) StrPrint(buf,"%d",page);
+  UfmLabel(dc,x+w-89,b+5,"<",ui->ink);
+  UfmLabel(dc,x+w-48-StrLen(buf)*4,b+5,buf,ui->ink);
+  UfmLabel(dc,x+w-13,b+5,">",ui->ink);
+  UfmHit(ui,110+side,x+w-96,b,20,18);
+  UfmHit(ui,120+side,x+w-20,b,20,18);
+}
+
+U0 UfmColumns(CDC *dc,UfmDesk *ui,UFilePane *p,I64 side,I64 name_x,Bool sizes)
+{
+  I64 x=UfmPanelX(ui,side),w=ui->pane,b=ui->list_y;
+  I64 h=16,y=b-h,mid=y+4;
+  if (!ui->compact) {
+    h=19;
+    y=b-h-1;
+    mid=y+6;
+  }
+  UfmBox(dc,x+1,y,w-2,h,ui->surface);
+  UfmEdge(dc,x+7,mid-1,9,9,ui->ink);
+  if (p->marked) UfmBox(dc,x+9,mid+1,5,5,ui->ink);
+  UfmHit(ui,150+side,x,y,20,h);
+  UfmLabel(dc,x+name_x,mid,"Name",ui->ink);
+  UfmHit(ui,160+side,x+20,y,w-82,h);
+  if (!p->sort) UfmLabel(dc,x+name_x+36,mid,"^",ui->ink);
+  if (p->sort==2) UfmLabel(dc,x+name_x+36,mid,"Date",ui->ink);
+  if (sizes) {
+    UfmLabel(dc,x+w-51,mid,"Size",ui->ink);
+    UfmHit(ui,170+side,x+w-62,y,62,h);
+  } else {
+    UfmLabel(dc,x+w-51,mid,"Sort",ui->ink);
+    UfmHit(ui,190+side,x+w-62,y,62,h);
+  }
+  if (p->sort==1) UfmLabel(dc,x+w-16,mid,"v",ui->ink);
+}
+
 U0 UfmPanel(CDC *dc,UfmDesk *ui,UFilePane *p,I64 side,Bool active)
 {
-  I64 x=6+309*side,y,i,j,row,id,fg,accent=DKGRAY;
-  I64 first=p->pos/UFM_ROWS*UFM_ROWS,pages=(p->count+UFM_ROWS-1)/UFM_ROWS;
+  I64 x=UfmPanelX(ui,side),y,i,j,row,id,fg,accent=DKGRAY;
+  I64 w=ui->pane,a=ui->top,h=ui->bottom-a,b=ui->footer;
+  I64 name_x=42,room=w-119;
+  Bool sizes=w>=264;
+  I64 first=p->pos/ui->rows*ui->rows,pages=(p->count+ui->rows-1)/ui->rows;
   U8 *s,*t,buf[80];
   CDirEntry *e;
+  if (ui->single && !active) return;
   if (active) accent=BLUE;
-  UfmBox(dc,x+2,89,303,278,BLACK);
-  UfmBox(dc,x,87,303,278,ui->paper);
-  UfmEdge(dc,x,87,303,278,accent);
-  UfmBox(dc,x,87,303,26,accent);
-  UfmHit(ui,100+side,x,87,303,278);
-  UfmHit(ui,130+side,x,87,55,26);
-  UfmHit(ui,140+side,x+272,87,31,26);
-  if (p->usb) UfmGlyph(dc,x+6,92,6,WHITE);
-  else UfmGlyph(dc,x+6,92,5,WHITE);
-  dc->color=YELLOW;
-  GrPrint(dc,x+28,96,"%c:",*p->path);
-  UfmBox(dc,x+50,92,1,16,LTGRAY);
-  s=UfmClip(p->path+2,25);
-  UfmLabel(dc,x+58,96,s,WHITE);
-  Free(s);
-  UfmBox(dc,x+270,92,1,16,LTGRAY);
-  for (i=0;i<5;i++) UfmBox(dc,x+285-i,96+i,2*i+1,1,WHITE);
-  UfmBox(dc,x+284,100,3,5,WHITE);
-  UfmBox(dc,x+1,113,301,19,ui->surface);
-  UfmEdge(dc,x+7,118,9,9,ui->ink);
-  if (p->marked) UfmBox(dc,x+9,120,5,5,ui->ink);
-  UfmHit(ui,150+side,x,113,25,19);
-  UfmLabel(dc,x+42,119,"Name",ui->ink);
-  UfmLabel(dc,x+252,119,"Size",ui->ink);
-  UfmHit(ui,160+side,x+25,113,193,19);
-  UfmHit(ui,170+side,x+218,113,85,19);
-  if (!p->sort) UfmLabel(dc,x+81,119,"^",ui->ink);
-  if (p->sort==1) UfmLabel(dc,x+287,119,"v",ui->ink);
-  if (p->sort==2) UfmLabel(dc,x+120,119,"Newest",ui->ink);
-  if (!p->count) {
-    UfmFolder(dc,x+136,206,2);
-    if (!UfmOnline(p)) UfmLabel(dc,x+88,243,"Drive unavailable",ui->ink);
-    else UfmLabel(dc,x+100,243,"No items here",ui->ink);
+  if (w<216) name_x=22;
+  if (!sizes) room=w-name_x-22;
+  UfmHit(ui,100+side,x,a,w,h);
+  if (ui->compact) {
+    UfmBox(dc,x,a+20,w,h-20,ui->paper);
+    UfmCompactFooter(dc,ui,p,side,first,pages);
+  } else {
+    UfmBox(dc,x+2,a+2,w,h,BLACK);
+    UfmBox(dc,x,a,w,h,ui->paper);
+    UfmEdge(dc,x,a,w,h,accent);
+    UfmBox(dc,x,a,w,26,accent);
+    UfmHit(ui,130+side,x,a,55,26);
+    UfmHit(ui,140+side,x+w-31,a,31,26);
+    if (p->usb) UfmGlyph(dc,x+6,a+5,6,WHITE);
+    else UfmGlyph(dc,x+6,a+5,5,WHITE);
+    dc->color=YELLOW;
+    GrPrint(dc,x+28,a+9,"%c:",*p->path);
+    UfmBox(dc,x+50,a+5,1,16,LTGRAY);
+    s=UfmClip(p->path+2,(w-99)/8);
+    UfmLabel(dc,x+58,a+9,s,WHITE);
+    Free(s);
+    UfmBox(dc,x+w-33,a+5,1,16,LTGRAY);
+    for (i=0;i<5;i++) UfmBox(dc,x+w-18-i,a+9+i,2*i+1,1,WHITE);
+    UfmBox(dc,x+w-19,a+13,3,5,WHITE);
   }
-  for (row=0;row<UFM_ROWS && first+row<p->count;row++) {
+  if (ui->list_y>40) UfmColumns(dc,ui,p,side,name_x,sizes);
+  if (!p->count) {
+    y=(ui->list_y+b)/2;
+    if (ui->rows>=4) {
+      UfmFolder(dc,x+w/2-15,y-26,2);
+      y+=15;
+    }
+    if (!UfmOnline(p)) UfmLabel(dc,x+w/2-68,y-4,"Drive unavailable",ui->ink);
+    else UfmLabel(dc,x+w/2-52,y-4,"No items here",ui->ink);
+  }
+  for (row=0;row<ui->rows && first+row<p->count;row++) {
     i=first+row;
     e=p->rows[i];
-    y=133+16*row;
+    y=ui->list_y+16*row;
     id=1000+100*side+row;
     fg=ui->ink;
     if (e->attr&RS_ATTR_HIDDEN) fg=ui->muted;
     if (i==p->pos) {
       if (active) {
-        UfmBox(dc,x+1,y,301,16,BLUE);
+        UfmBox(dc,x+1,y,w-2,16,BLUE);
         fg=WHITE;
-      } else UfmEdge(dc,x+2,y,299,16,ui->edge);
+      } else UfmEdge(dc,x+2,y,w-4,16,ui->edge);
     }
     if ((ui->hot==id || ui->hot==id+400) && i!=p->pos)
-      UfmEdge(dc,x+2,y,299,16,CYAN);
+      UfmEdge(dc,x+2,y,w-4,16,CYAN);
     if (e->user_data) {
       UfmBox(dc,x+5,y+2,13,12,YELLOW);
       UfmLabel(dc,x+8,y+4,"x",BLACK);
     } else UfmEdge(dc,x+7,y+4,9,9,ui->edge);
-    UfmItemIcon(dc,e,x+22,y+1);
-    s=UfmClip(e->name,23);
-    UfmLabel(dc,x+42,y+4,s,fg);
+    if (name_x==42) UfmItemIcon(dc,e,x+22,y+1);
+    s=UfmClip(e->name,room/8,TRUE);
+    UfmLabel(dc,x+name_x,y+4,s,fg);
     Free(s);
-    if (e->attr&RS_ATTR_DIR) UfmLabel(dc,x+284,y+4,">",fg);
-    else {
+    if (e->attr&RS_ATTR_DIR) UfmLabel(dc,x+w-19,y+4,">",fg);
+    else if (sizes) {
       UfmSize(buf,e->size);
-      UfmLabel(dc,x+232,y+4,buf,fg);
+      UfmLabel(dc,x+w-71,y+4,buf,fg);
     }
-    UfmHit(ui,id,x+20,y,282,16);
+    UfmHit(ui,id,x+20,y,w-21,16);
     UfmHit(ui,id+400,x+1,y,19,16);
   }
-  UfmBox(dc,x+1,342,301,22,ui->surface);
+  if (ui->compact) return;
+  UfmBox(dc,x+1,b,w-2,22,ui->surface);
   if (p->marked) StrPrint(buf,"%d marked",p->marked);
   else if (p->count==1) StrCpy(buf,"1 item");
   else StrPrint(buf,"%d items",p->count);
-  UfmLabel(dc,x+8,349,buf,ui->ink);
+  if (w>=296) s=UfmClip(buf,12);
+  else s=UfmClip(buf,9);
+  UfmLabel(dc,x+8,b+7,s,ui->ink);
+  Free(s);
   if (StrCmp(p->mask,"*") || p->deep) {
-    t=UfmClip(p->mask,9);
-    UfmLabel(dc,x+108,349,t,ui->ink);
+    if (w>=296) t=UfmClip(p->mask,9);
+    else t=StrNew("*");
+    if (w>=296) UfmLabel(dc,x+106,b+7,t,ui->ink);
+    else UfmLabel(dc,x+96,b+7,t,ui->ink);
     Free(t);
-    UfmHit(ui,180+side,x+105,342,79,22);
-  } else if (!DrvIsWritable(*p->path,FALSE))
-    UfmLabel(dc,x+110,349,"Read only",ui->ink);
-  UfmLabel(dc,x+192,349,"<",ui->ink);
-  UfmLabel(dc,x+286,349,">",ui->ink);
+    if (w>=296) UfmHit(ui,180+side,x+104,b,73,22);
+    else UfmHit(ui,180+side,x+96,b,8,22);
+  } else if (!DrvIsWritable(*p->path,FALSE)) {
+    if (w>=296) UfmLabel(dc,x+106,b+7,"Read only",ui->ink);
+    else UfmLabel(dc,x+84,b+7,"R/O",ui->ink);
+  }
+  UfmLabel(dc,x+w-107,b+7,"<",ui->ink);
+  UfmLabel(dc,x+w-17,b+7,">",ui->ink);
   j=0;
-  if (pages) j=first/UFM_ROWS+1;
+  if (pages) j=first/ui->rows+1;
   StrPrint(buf,"%d/%d",j,pages);
-  UfmLabel(dc,x+242-StrLen(buf)*4,349,buf,ui->ink);
-  UfmHit(ui,110+side,x+184,342,24,22);
-  UfmHit(ui,120+side,x+277,342,25,22);
+  if (StrLen(buf)>8) StrPrint(buf,"%d",j);
+  UfmLabel(dc,x+w-61-StrLen(buf)*4,b+7,buf,ui->ink);
+  UfmHit(ui,110+side,x+w-115,b,20,22);
+  UfmHit(ui,120+side,x+w-26,b,25,22);
 }
 
 U8 *UfmOptions(I64 menu)
@@ -666,7 +865,7 @@ U8 *UfmOptions(I64 menu)
       "18Copy to other pane\0" "19Move to other pane\0" "28Compare files\0" "20Delete\0";
     case 72: return "21Filter files\0" "22Search folders\0" "32Find text\0"
       "33Locate result\0" "23Reset search\0" "24Cycle sort\0" "25Hidden files\0"
-      "04Go to path\0" "38Browse tree\0" "35Switch theme\0";
+      "04Go to path\0" "38Browse tree\0" "35Switch theme\0" "39Resize / maximize\0";
     case 73: return "05Choose volume\0" "06Rescan USB\0" "30Mount ISO\0"
       "31Eject volume\0" "07Refresh panes\0";
     case 74: return "08Keyboard and mouse\0" "37About Files\0";
@@ -677,27 +876,51 @@ U8 *UfmOptions(I64 menu)
 U0 UfmPopup(CDC *dc,UfmDesk *ui)
 {
   U8 *s=UfmOptions(ui->menu),*q=s;
-  I64 x=ui->menu_x,y=35,i,id,color;
+  I64 x=ui->menu_x,y=35,i,id,color,step=20,w=188,h,nav=0,slots;
+  if (ui->compact) y=20;
+  if (w+3>ui->w) w=ui->w-3;
+  if (x+w+3>ui->w) x=ui->w-w-3;
   ui->count=ui->options=0;
   while (*q) {
     ui->options++;
     q+=StrLen(q)+1;
   }
-  UfmBox(dc,x+3,y+3,188,ui->options*20+6,BLACK);
-  UfmBox(dc,x,y,188,ui->options*20+6,ui->paper);
-  UfmEdge(dc,x,y,188,ui->options*20+6,ui->ink);
-  for (i=0;i<ui->options;i++) {
+  h=ui->h-y-9;
+  ui->first=0;
+  slots=ui->options;
+  if (h<ui->options*14) {
+    nav=18;
+    slots=(h-nav)/14;
+    ui->first=ui->choice/slots*slots;
+  }
+  ui->visible=slots;
+  if (ui->first+slots>ui->options) ui->visible=ui->options-ui->first;
+  if (slots*step>h-nav) step=(h-nav)/slots;
+  h=slots*step+6+nav;
+  UfmBox(dc,x+3,y+3,w,h,BLACK);
+  UfmBox(dc,x,y,w,h,ui->paper);
+  UfmEdge(dc,x,y,w,h,ui->ink);
+  for (i=0;i<ui->first;i++) s+=StrLen(s)+1;
+  for (i=0;i<ui->visible;i++) {
     id=(s[0]-'0')*10+s[1]-'0';
     s+=2;
     color=ui->ink;
-    if (ui->choice==i) {
-      UfmBox(dc,x+3,y+3,182,20,BLUE);
+    if (ui->choice==ui->first+i) {
+      UfmBox(dc,x+3,y+3,w-6,step,BLUE);
       color=WHITE;
     }
-    UfmLabel(dc,x+12,y+9,s,color);
-    UfmHit(ui,id,x+3,y+3,182,20);
-    y+=20;
+    UfmLabel(dc,x+6,y+step/2-1,s,color);
+    UfmHit(ui,id,x+3,y+3,w-6,step);
+    y+=step;
     s+=StrLen(s)+1;
+  }
+  if (nav) {
+    y+=(slots-ui->visible)*step;
+    UfmBox(dc,x+3,y+3,w-6,nav,ui->surface);
+    UfmLabel(dc,x+6,y+8,"< Prev",ui->ink);
+    UfmLabel(dc,x+w-54,y+8,"Next >",ui->ink);
+    UfmHit(ui,75,x+3,y+3,w/2-3,nav);
+    UfmHit(ui,76,x+w/2,y+3,w/2-3,nav);
   }
 }
 
@@ -706,44 +929,96 @@ U0 UfmBottom(CDC *dc,UfmDesk *ui,UFilePane *p,U8 *status)
   CDirEntry *e=UfmCurrent(p);
   U8 *s,*keys="08Help\0" "17Name\0" "12Hex\0" "10Edit\0" "18Copy\0"
     "19Move\0" "16Dir+\0" "20Del\0" "70Menu\0" "09Quit\0";
-  I64 i,x,id;
-  UfmBox(dc,6,373,612,35,ui->paper);
-  if (e) {
-    UfmItemIcon(dc,e,15,382);
-    s=UfmClip(e->full_name,67);
-    UfmLabel(dc,40,379,s,ui->ink);
-    Free(s);
-    dc->color=ui->muted;
-    GrPrint(dc,40,393,"%D %T    %d bytes",e->datetime,e->datetime,e->size);
-    UfmLabel(dc,528,393,"Properties",ui->ink);
-    UfmHit(ui,13,6,373,612,35);
+  I64 i,x,id,w=ui->w,y=ui->bar,k,n=10,btn=y+20,height=22;
+  Bool ready=!StrCmp(status,"Ready.") || !StrCmp(status,"Folder opened.");
+  if (ui->details) {
+    UfmBox(dc,6,y-39,w-12,35,ui->paper);
+    if (e) {
+      UfmItemIcon(dc,e,15,y-30);
+      s=UfmClip(e->full_name,(w-48)/8);
+      UfmLabel(dc,40,y-33,s,ui->ink);
+      Free(s);
+      dc->color=ui->muted;
+      if (w>=464) GrPrint(dc,40,y-19,"%D %T    %d bytes",e->datetime,e->datetime,e->size);
+      else GrPrint(dc,40,y-19,"%d bytes",e->size);
+      if (w>=320) UfmLabel(dc,w-96,y-19,"Properties",ui->ink);
+      UfmHit(ui,13,6,y-39,w-12,35);
+    }
   }
-  UfmBox(dc,0,412,624,18,BLACK);
-  if (ui->drag) s=StrNew("Drop on the other pane to review a copy. Esc cancels.");
-  else if (!StrCmp(status,"Ready.")) s=StrNew("Tab  Switch pane     Space  Mark     Enter  Open     Backspace  Up");
-  else s=UfmClip(status,75);
-  UfmLabel(dc,10,417,s,LTCYAN);
-  Free(s);
-  for (i=0;i<10;i++) {
-    x=i*62+2;
+  if (ui->compact) {
+    btn=ui->h-20;
+    height=20;
+    if (ui->h<144) btn=ui->h;
+    if (!ready && !ui->drag) {
+      UfmBox(dc,0,btn-18,w,18,BLACK);
+      s=UfmClip(status,(w-26)/8,TRUE);
+      UfmLabel(dc,4,btn-13,s,LTCYAN);
+      Free(s);
+      UfmLabel(dc,w-14,btn-13,"x",WHITE);
+      UfmHit(ui,77,0,btn-18,w,18);
+      if (StrLen(status)>(w-26)/8) UfmHit(ui,78,0,btn-18,w-22,18);
+    } else if (ui->h>=240) {
+      UfmBox(dc,0,y,w,18,BLACK);
+      if (ui->drag && ui->single) status="Drop on other tab";
+      else if (ui->drag) status="Drop to copy. Esc cancels.";
+      else if (!ui->details && e) {
+        status=e->full_name;
+        UfmHit(ui,13,0,y,w,18);
+      } else if (w<256) status="Tab  Swap   F11 Max";
+      else status="Tab  Switch pane    F11  Max";
+      s=UfmClip(status,(w-8)/8);
+      UfmLabel(dc,4,y+5,s,LTCYAN);
+      Free(s);
+    }
+    if (btn==ui->h) return;
+    keys="10Open\0" "18Copy\0" "19Move\0" "05Disk\0";
+    n=4;
+    if (w>=208) {
+      keys="10Open\0" "18Copy\0" "19Move\0" "05Disk\0" "39Max\0";
+      n=5;
+    }
+    if (w>=272) {
+      keys="10Open\0" "18Copy\0" "19Move\0" "17Name\0" "22Find\0" "05Drive\0";
+      n=6;
+    }
+  } else {
+    UfmBox(dc,0,y,w,18,BLACK);
+    if (ui->drag) status="Drop to copy. Esc cancels.";
+    else if (ready) {
+      if (w<560) status="Tab  Switch pane    Enter  Open    F11  Max";
+      else status="Tab  Switch pane     Space  Mark     Enter  Open     Backspace  Up";
+    }
+    s=UfmClip(status,(w-16)/8,TRUE);
+    UfmLabel(dc,8,y+5,s,LTCYAN);
+    if (StrLen(status)>(w-16)/8) UfmHit(ui,78,0,y,w,18);
+    Free(s);
+  }
+  for (i=0;i<n;i++) {
+    x=i*w/n;
+    k=(i+1)*w/n-x;
     id=(keys[0]-'0')*10+keys[1]-'0';
     keys+=2;
-    UfmBox(dc,x,432,60,22,BLUE);
-    if (ui->hot==id) UfmBox(dc,x,432,60,22,CYAN);
+    UfmBox(dc,x,btn,k-1,height,BLUE);
+    if (ui->hot==id) UfmBox(dc,x,btn,k-1,height,CYAN);
     dc->color=YELLOW;
-    GrPrint(dc,x+2,439,"F%d",i+1);
-    if (i==9) UfmLabel(dc,x+30,439,keys,WHITE);
-    else UfmLabel(dc,x+25,439,keys,WHITE);
-    UfmHit(ui,id,x,432,60,22);
+    if (!ui->compact && w>=600) {
+      GrPrint(dc,x+2,btn+7,"F%d",i+1);
+      if (i==9) UfmLabel(dc,x+29,btn+7,keys,WHITE);
+      else UfmLabel(dc,x+24,btn+7,keys,WHITE);
+    } else UfmLabel(dc,x+k/2-StrLen(keys)*4,btn+height/2-4,keys,WHITE);
+    UfmHit(ui,id,x,btn,k,height);
     keys+=StrLen(keys)+1;
   }
 }
 
-CDoc *UfmPage(UFilePane *l,UFilePane *r,UFilePane *p,U8 *status,UfmDesk *ui=NULL)
+CDoc *UfmPage(UFilePane *l,UFilePane *r,UFilePane *p,U8 *status,UfmDesk *ui=NULL,I64 w=0,I64 h=0)
 {
   Bool own=!ui;
   CDoc *d=DocNew("Files");
-  CDC *dc=DCNew(624,456);
+  CDC *dc;
+  if (!w) w=Fs->pix_width;
+  if (!h) h=Fs->pix_height;
+  dc=DCNew(w,h);
   U8 *sprite;
   if (own) ui=CAlloc(sizeof(UfmDesk));
   if (!ui || !dc || !d) {
@@ -752,6 +1027,7 @@ CDoc *UfmPage(UFilePane *l,UFilePane *r,UFilePane *p,U8 *status,UfmDesk *ui=NULL
     if (d) DocDel(d);
     return NULL;
   }
+  UfmLayout(ui,w,h);
   ui->count=0;
   ui->edge=DKGRAY;
   ui->muted=DKGRAY;
@@ -766,11 +1042,22 @@ CDoc *UfmPage(UFilePane *l,UFilePane *r,UFilePane *p,U8 *status,UfmDesk *ui=NULL
     ui->muted=LTCYAN;
   }
   DCFill(dc,ui->surface);
-  UfmTop(dc,ui);
-  UfmPanel(dc,ui,l,0,p==l);
-  UfmPanel(dc,ui,r,1,p==r);
-  UfmBottom(dc,ui,p,status);
-  if (ui->menu) UfmPopup(dc,ui);
+  if (ui->tiny) {
+    DCFill(dc,BLUE);
+    if (w>=152 && h>=24) UfmLabel(dc,w/2-72,h/2-4,"Click or F11: Max",WHITE);
+    else if (w>=24 && h>=8) UfmLabel(dc,0,0,"F11",WHITE);
+    UfmHit(ui,39,0,0,w,h);
+  } else {
+    UfmTop(dc,ui);
+    UfmPanel(dc,ui,l,0,p==l);
+    UfmPanel(dc,ui,r,1,p==r);
+    if (ui->compact) {
+      UfmTab(dc,ui,l,0,p==l);
+      UfmTab(dc,ui,r,1,p==r);
+    }
+    UfmBottom(dc,ui,p,status);
+    if (ui->menu) UfmPopup(dc,ui);
+  }
   d->flags|=DOCF_NO_CURSOR;
   sprite=DC2Sprite(dc);
   DCDel(dc);
@@ -820,7 +1107,10 @@ U0 UfmHelp()
   CDoc *d=UfmDialog("Quick guide");
   DocPrint(d,"$$FG,1$$Navigation$$FG$$\n"
     "Click a row to select. Double-click or right-click to open.\n"
+    "Resize from the right or bottom edge. F11 toggles maximize.\n"
     "Tab swaps panes. Arrows move. Space marks. Enter opens. F9 opens menus.\n"
+    "In small windows click a folder tab or drag a row onto the other tab.\n"
+    "Click the active drive letter for volumes. Up opens the parent folder.\n"
     "Page Up/Down scroll. Backspace goes up. Drag across panes to copy.\n"
     "View > Go to accepts absolute paths, ~ and relative paths.\n\n"
     "$$FG,1$$Working with files$$FG$$\n"
@@ -842,6 +1132,16 @@ U0 UfmHelp()
     "MountIDEAuto. EFI USB needs Intel UHCI and one MBR FAT32 partition.\n"
     "Close other users of a USB drive before Eject. Wait for success.\n\n");
   UfmButton(d," Back to files ",1);
+  PopUpMenu(d);
+  DocDel(d);
+}
+
+U0 UfmNotice(U8 *status)
+{
+  CDoc *d=UfmDialog("Status");
+  UfmText(d,status);
+  DocPrint(d,"\n\n");
+  UfmButton(d," Close ",1);
   PopUpMenu(d);
   DocDel(d);
 }
@@ -1338,7 +1638,12 @@ U8 *UfmDispatch(UFilePane *p,UFilePane *other,I64 id)
 I64 UfmKey(UfmDesk *ui,I64 ch,I64 sc)
 {
   sc&=255;
-  if (ch==CH_SHIFT_ESC) return 9;
+  if (ch==CH_SHIFT_ESC || sc==SC_F10) return 9;
+  if (sc==SC_F11) return 39;
+  if (ui->tiny) {
+    if (ch==CH_ESC) return 9;
+    return 0;
+  }
   if (ui->menu) {
     if (ch==CH_ESC || sc==SC_F9) {
       ui->menu=0;
@@ -1348,7 +1653,7 @@ I64 UfmKey(UfmDesk *ui,I64 ch,I64 sc)
     if (sc==SC_CURSOR_RIGHT) return 70+(ui->menu-70+1)%5;
     if (sc==SC_CURSOR_DOWN || ch=='\t') ui->choice=(ui->choice+1)%ui->options;
     if (sc==SC_CURSOR_UP) ui->choice=(ui->choice+ui->options-1)%ui->options;
-    if (ch=='\n' || ch==' ') return ui->hits[ui->choice*5];
+    if (ch=='\n' || ch==' ') return ui->hits[(ui->choice-ui->first)*5];
     return -1;
   }
   if (ch==CH_ESC) {
@@ -1374,7 +1679,6 @@ I64 UfmKey(UfmDesk *ui,I64 ch,I64 sc)
     case SC_F8:
     case SC_DELETE: return 20;
     case SC_F9: return 70;
-    case SC_F10: return 9;
     case SC_CURSOR_LEFT: return 100;
     case SC_CURSOR_RIGHT: return 101;
     case SC_CURSOR_UP: return 202;
@@ -1394,37 +1698,42 @@ I64 UfmEvent(UfmDesk *ui)
   I64 mask=(1<<MSG_KEY_DOWN)|(1<<MSG_MS_MOVE)|(1<<MSG_MS_L_DOWN)|
     (1<<MSG_MS_L_UP)|(1<<MSG_MS_R_UP)|(1<<MSG_MS_L_D_UP)|(1<<MSG_MS_R_D_UP);
   while (TRUE) {
-    msg=GetMsg(&x,&y,mask);
-    if (msg==MSG_KEY_DOWN) {
+    if (ui->w!=Fs->pix_width || ui->h!=Fs->pix_height) return -1;
+    msg=ScanMsg(&x,&y,mask);
+    if (!msg) Sleep(16);
+    else if (msg==MSG_KEY_DOWN) {
       id=UfmKey(ui,x,y);
       if (id) return id;
     } else {
       id=UfmAt(ui,x,y);
       if (msg==MSG_MS_MOVE) {
         if (ui->menu) {
-          for (i=0;i<ui->options;i++)
-            if (ui->hits[i*5]==id && ui->choice!=i) {
-              ui->choice=i;
+          for (i=0;i<ui->visible;i++)
+            if (ui->hits[i*5]==id && ui->choice!=ui->first+i) {
+              ui->choice=ui->first+i;
               return -1;
             }
         } else {
           hot=id;
-          if (hot==100 || hot==101) hot=0;
+          if (!ui->compact && (hot==100 || hot==101)) hot=0;
           if (hot!=ui->hot) {
             ui->hot=hot;
             return -1;
           }
         }
       } else if (msg==MSG_MS_L_DOWN) {
-        if (id>=1000 && id<1200) ui->drag=id;
+        if (!ui->menu && id>=1000 && id<1200) ui->drag=id;
       } else {
+        if (ui->menu && (id==75 || id==76)) {
+          if (id==75) ui->choice=(ui->first+ui->options-1)%ui->options;
+          else ui->choice=(ui->first+ui->visible)%ui->options;
+          return -1;
+        }
         if (ui->menu && !id) {
           ui->menu=0;
           return -1;
         }
-        if (ui->drag && msg==MSG_MS_L_UP && y>=87 && y<365 &&
-            ((ui->drag<1100 && x>=315 && x<618) ||
-             (ui->drag>=1100 && x>=6 && x<309))) {
+        if (ui->drag && msg==MSG_MS_L_UP && UfmDrop(ui,x,y)) {
           id=ui->drag+600;
         } else if (ui->drag && msg==MSG_MS_L_UP && id!=ui->drag) id=0;
         else if (id>=1000 && id<1200 && msg!=MSG_MS_L_UP)
@@ -1438,13 +1747,13 @@ I64 UfmEvent(UfmDesk *ui)
   return 0;
 }
 
-I64 UfmSelect(UFilePane *p,I64 id)
+I64 UfmSelect(UFilePane *p,I64 id,I64 rows)
 {
   I64 code,i;
   CDirEntry *e;
   if (id>=1000) {
     code=(id-1000)/200;
-    i=p->pos/UFM_ROWS*UFM_ROWS+id%100;
+    i=p->pos/rows*rows+id%100;
     if (i>=p->count) return 0;
     p->pos=i;
     e=UfmCurrent(p);
@@ -1465,15 +1774,15 @@ I64 UfmSelect(UFilePane *p,I64 id)
   if (id==203) p->pos++;
   if (id==204) p->pos=0;
   if (id==205) p->pos=p->count-1;
-  if (id==206) p->pos-=UFM_ROWS;
-  if (id==207) p->pos+=UFM_ROWS;
+  if (id==206) p->pos-=rows;
+  if (id==207) p->pos+=rows;
   if (p->pos>=p->count) p->pos=p->count-1;
   if (p->pos<0) p->pos=0;
   if (id<200) {
     code=id/10;
-    if (code==11 && p->pos>=UFM_ROWS) p->pos=(p->pos/UFM_ROWS-1)*UFM_ROWS;
-    if (code==12 && (p->pos/UFM_ROWS+1)*UFM_ROWS<p->count)
-      p->pos=(p->pos/UFM_ROWS+1)*UFM_ROWS;
+    if (code==11 && p->pos>=rows) p->pos=(p->pos/rows-1)*rows;
+    if (code==12 && (p->pos/rows+1)*rows<p->count)
+      p->pos=(p->pos/rows+1)*rows;
     if (code==13) return 5;
     if (code==14) return 2;
     if (code==15) {
@@ -1486,11 +1795,34 @@ I64 UfmSelect(UFilePane *p,I64 id)
       UfmSort(p);
     }
     if (code==18) return 23;
+    if (code==19) return 24;
   }
   return 0;
 }
 
-U0 UfmLoop(UFilePane *left,UFilePane *right)
+U0 UfmResize(UfmDesk *ui,Bool startup=FALSE)
+{
+  I64 x=Fs->win_left,y=Fs->win_top;
+  WinMax;
+  if (ui->w==Fs->pix_width && ui->h==Fs->pix_height) {
+    if (startup) return;
+    if (!ui->restore_w) {
+      ui->restore_x=5;
+      ui->restore_y=5;
+      ui->restore_w=62;
+      ui->restore_h=42;
+    }
+    WinHorz(ui->restore_x,ui->restore_x+ui->restore_w-1);
+    WinVert(ui->restore_y,ui->restore_y+ui->restore_h-1);
+  } else if (!ui->tiny) {
+    ui->restore_x=x;
+    ui->restore_y=y;
+    ui->restore_w=ui->w/8;
+    ui->restore_h=ui->h/8;
+  }
+}
+
+U0 UfmLoop(UFilePane *left,UFilePane *right,Bool maximize)
 {
   UFilePane *p=left,*other=right;
   UfmDesk *ui=CAlloc(sizeof(UfmDesk));
@@ -1499,13 +1831,17 @@ U0 UfmLoop(UFilePane *left,UFilePane *right)
   CDoc *page=NULL,*next,*display=Fs->display_doc;
   if (ui) {
     try {
+      if (maximize) {
+        UfmLayout(ui,Fs->pix_width,Fs->pix_height);
+        UfmResize(ui,TRUE);
+      }
       while (TRUE) {
         next=UfmPage(left,right,p,status,ui);
         if (!next) break;
         Fs->display_doc=next;
         if (page) DocDel(page);
         page=next;
-        Fs->win_inhibit=old_inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R;
+        Fs->win_inhibit=(old_inhibit|WIF_SELF_MS_L|WIF_SELF_MS_R)&~WIF_SELF_BORDER;
         Refresh(1,TRUE);
         id=UfmEvent(ui);
         Fs->win_inhibit=old_inhibit;
@@ -1515,6 +1851,15 @@ U0 UfmLoop(UFilePane *left,UFilePane *right)
           ui->menu=id;
         } else if (id>0) {
           ui->menu=ui->hot=ui->drag=0;
+          if (id==78) {
+            UfmNotice(status);
+            id=0;
+          }
+          if (id==77) id=0;
+          if (id==39) {
+            UfmResize(ui);
+            id=0;
+          }
           if (id==35) {
             ui->dark=!ui->dark;
             id=0;
@@ -1532,7 +1877,7 @@ U0 UfmLoop(UFilePane *left,UFilePane *right)
                 other=left;
               }
             }
-            id=UfmSelect(p,id);
+            id=UfmSelect(p,id,ui->rows);
           }
           msg=NULL;
           if (id) {
@@ -1559,7 +1904,7 @@ U0 UfmLoop(UFilePane *left,UFilePane *right)
   Free(status);
 }
 
-U0 FileManager(U8 *left="~",U8 *right="::/")
+U0 FileManager(U8 *left="~",U8 *right="::/",Bool maximize=TRUE)
 {
   UFilePane a,b;
   I64 x1=Fs->win_left,x2=Fs->win_right,y1=Fs->win_top,y2=Fs->win_bottom;
@@ -1572,8 +1917,7 @@ U0 FileManager(U8 *left="~",U8 *right="::/")
   MemSet(&a,0,sizeof(UFilePane));
   MemSet(&b,0,sizeof(UFilePane));
   try {
-    WinMax;
-    if (UfmGo(&a,left) && UfmGo(&b,right)) UfmLoop(&a,&b);
+    if (UfmGo(&a,left) && UfmGo(&b,right)) UfmLoop(&a,&b,maximize);
     else PopUpOk("Check the two starting folders.\n");
   } catch {
     PutExcept;

@@ -1,8 +1,8 @@
 # File Manager
 
-File Manager runs in a maximized UnholyOS terminal. Its two DolDoc panes
+File Manager starts maximized in an UnholyOS terminal. Its two DolDoc panes
 have independent paths, selections, filters and sort orders. The guest
-draws each frame into a DolDoc sprite. Use the button at the top right
+draws each frame into a DolDoc sprite. Choose **View > Switch theme**
 to switch between the light and [dark](Dark.png) themes.
 
 ![File Manager running in an EFI guest with a FAT32 USB volume](FileManager.png)
@@ -20,6 +20,33 @@ FileManager;
 Call `FileManager("~","B:/");` for Home and the RAM disk, or supply any two
 mounted folders. Use `Ed("~/unholyos-snippets/FileManager/README.DD");` to
 open the [guest guide](README.DD).
+
+## Small windows
+
+To start in your current terminal at its existing size, pass `FALSE` as
+the third argument.
+
+```c
+FileManager("~","B:/",FALSE);
+```
+
+Drag the right edge, bottom edge or bottom-right corner of the guest
+window to resize it. Press **F11** or choose **View > Resize / maximize**
+to switch between maximized and windowed views. F11 restores the last
+usable window size and position, including the original terminal when
+you start maximized. If the terminal was already maximized, the first
+windowed view is 62 columns by 42 rows.
+
+![Compact file list with both folder tabs visible](Narrow.png)
+
+- Below 57 columns, click a folder tab or press **Tab** to switch lists.
+  Both folders keep their selections, marks, filters and sort order.
+- Click the active drive letter to choose a volume. **Up** opens the parent
+  folder. Drag a row onto the other tab to review a copy.
+- Short windows use **Prev** and **Next** inside long menus. The arrow keys
+  also move between pages. Click a shortened status message to read it in full.
+- The minimum layout is 20 columns by 12 rows. Below that, click the blue
+  area or press **F11** to maximize.
 
 ## Controls
 
@@ -85,7 +112,7 @@ FileManagerTest;
 ```
 
 The tests cover verified transfers, folder traversal, no-overwrite
-behavior, the DolDoc frame, mouse targets, keyboard shortcuts and menus.
+behavior, window layouts, paging, mouse targets, keyboard shortcuts and menus.
 They require a writable B drive. They refuse an existing
 `B:/UfmTest`, remove their own test tree on success and return the failure
 count. A return of -1 means setup could not start. USB transfers were

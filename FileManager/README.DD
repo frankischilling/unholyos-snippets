@@ -16,7 +16,18 @@ panes. Use the arrow keys to move and Enter to open. Backspace goes up.
 Page Up and Page Down turn pages. Home and End select the first and
 last rows. Click a drive letter to switch volumes. Use View > Go to path
 for ~, B:/ or a relative folder. View > Browse tree opens the native picker.
-Switch between Dark and Light at the top right.
+Switch between Dark and Light with View > Switch theme.
+
+$FG,1$Small windows$FG$
+
+Use FileManager("~","B:/",FALSE); to keep the terminal's current size.
+Drag the right or bottom edge to resize. F11 maximizes or restores.
+Under 57 columns, click a folder tab or press Tab to switch lists.
+Click the active drive letter for volumes. Drag a row onto the other
+tab to review a copy. Up opens the parent folder. Marks stay in place.
+Short menus have Prev and Next buttons. Click a shortened status message
+to read it in full. Below 20 columns or 12 rows, click the blue area
+or press F11 to maximize.
 
 $FG,1$Shortcuts$FG$
 
